@@ -1,0 +1,109 @@
+import { useState, useRef, useCallback } from "react";
+
+// (STYLE ostaje isti — nisam ga dirao)
+
+// ... (ceo STYLE blok ostaje identičan)
+
+const PAIRS = ["EURUSD", "GBPUSD", "AUDUSD"];
+const ACCOUNT = 25000;
+
+const LOADING_STEPS = [
+  "Reading chart structure...",
+  "Identifying key levels...",
+  "Checking SMC confluence...",
+  "Calculating position size...",
+  "Generating trade card...",
+];
+
+// ─────────────────────────────────────────────
+// ✅ FIXED HANDLE FILE (MOBILE + COMPRESSION)
+// ─────────────────────────────────────────────
+const useHandleFile = (setImg, setB64, setCard) =>
+  useCallback((file) => {
+    if (!file || !file.type.startsWith("image/")) return;
+
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      const img = new Image();
+      img.src = e.target.result as string;
+
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxWidth = 1000;
+
+        const scale = maxWidth / img.width;
+        canvas.width = maxWidth;
+        canvas.height = img.height * scale;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const compressed = canvas.toDataURL("image/jpeg", 0.7);
+
+        setImg(compressed);
+        setB64(compressed.split(",")[1]);
+        setCard(null);
+      };
+    };
+
+    reader.readAsDataURL(file);
+  }, []);
+
+export default function SignalGenerator() {
+  const [img, setImg] = useState<string | null>(null);
+  const [b64, setB64] = useState<string | null>(null);
+  const [card, setCard] = useState<any>(null);
+  const [drag, setDrag] = useState(false);
+
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = useHandleFile(setImg, setB64, setCard);
+
+  return (
+    <>
+      <div className="wrap">
+
+        {/* ───────────────────────── */}
+        {/* ✅ UPDATED UPLOAD SECTION */}
+        {/* ───────────────────────── */}
+        {!img ? (
+          <div
+            className={`upload-zone${drag ? " drag" : ""}`}
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDrag(true);
+            }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDrag(false);
+              handleFile(e.dataTransfer.files?.[0] || null);
+            }}
+          >
+            <input
+              type="file"
+              accept="image/*"
+              ref={fileRef}
+              onChange={(e) => handleFile(e.target.files?.[0] || null)}
+              style={{ display: "none" }}
+            />
+
+            <div className="upload-icon">📸</div>
+            <div className="upload-title">Upload Chart</div>
+            <div className="upload-sub">
+              Tap to choose camera or gallery
+            </div>
+          </div>
+        ) : (
+          <div className="preview-wrap">
+            <img src={img} alt="chart" />
+            <button onClick={() => setImg(null)}>Reset</button>
+          </div>
+        )}
+
+      </div>
+    </>
+  );
+}
